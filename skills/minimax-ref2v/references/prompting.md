@@ -90,7 +90,7 @@ retention_analysis:
 - **Reference video specs:** at least 5 frames (about 0.2 s). The tool resamples clips to 24 fps by default, but a sparse or low-fps source (a few frames a second) still becomes held poses, not keyframes, so give it a real-motion clip. Only the first frames up to the output length are used. If the soundtrack is `fully_copy`, keep `--duration` no longer than the video, or the audio dies after the file ends.
 - **Cost:** video tokens ride every sampler step, so expect roughly 2 to 3 times the wall time of a stills-only run, and more at high resolution.
 - **A video is semantic, not an editor.** Expect drift in cuts and faces; don't promise a pixel-exact copy.
-- **Several clips in one job:** up to 3 `--video`, labeled `<Video 1>` to `<Video 3>` in order, about 15 s in total. If each soundtrack is `fully_copy`, they play in sequence. It's legal but heavier.
+- **Several clips in one job:** up to 3 `--video`, labeled `<Video 1>` to `<Video 3>` in order, about 15 s in total. It's legal but heavier. Only **video 1's** soundtrack can end up in the output unchanged (`--video-audio both` or `passthrough`); the other clips' soundtracks are references at most, and `fully_copy` on them won't make them play in sequence. If you need several tracks back to back, join them into one clip first and pass that as `<Video 1>`.
 - **Separate jobs are independent samples,** even with the same pictures and seed: expect a visible splice where clips meet. For a soft handoff between jobs, see continuation in [templates.md](templates.md) (template F).
 
 ## When a clip looks wrong
