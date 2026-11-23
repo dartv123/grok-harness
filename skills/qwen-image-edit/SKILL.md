@@ -42,7 +42,8 @@ python3 /home/workdir/grok-harness/skills/qwen-image-edit/scripts/qwen_image_edi
 | `--lightning auto\|on\|off`, `--lightning-strength S` | per model | The speed LoRA for 2509/2511. Only when the user asks |
 | `--ckpt NAME` | per model | Override the model file (exact filename) |
 | `--out DIR` | see AGENTS.md | Output folder (default: the `qwen-image-edit` subfolder; see "Output folder" in AGENTS.md) |
-| `--key-file PATH` | env var | File holding the Comfy Cloud API key, when the user keeps it in a file instead of `COMFY_API_KEY` (see AGENTS.md rule 3) |
+| `--key-file PATH` | env var, then `~/.comfy_api_key` | File holding the Comfy Cloud API key. Only needed when the key is somewhere else (see AGENTS.md rule 3) |
+| `--dry-run` | off | Free check: validates the flags and the prompt and prints the API graph; nothing is uploaded or submitted. A file already on the Cloud account shows by its name, a local file as `<upload:NAME>` |
 
 **Model presets.** Some models need their own sampling settings. Those are stored in the tool and apply automatically when `--ckpt` (or the default model) matches, so don't pass sampling flags to compensate for a model. The `sampling:` line ends in `(preset)` when one was used; `--list-presets` shows them. Explicit flags still win; `--no-preset` ignores the preset.
 

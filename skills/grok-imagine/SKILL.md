@@ -45,7 +45,8 @@ python3 /home/workdir/grok-harness/skills/grok-imagine/scripts/grok_imagine.py \
 | `--model NAME` | `grok-imagine-image-2.0` | See Models. Only when the user asks |
 | `--seed N` | random | 0–2147483647. Reported, but doesn't reproduce an image |
 | `--out DIR` | see AGENTS.md | Output folder (default: the `grok-imagine` subfolder; see "Output folder" in AGENTS.md) |
-| `--key-file PATH` | env var | File holding the Comfy Cloud API key, when the user keeps it in a file instead of `COMFY_API_KEY` (see AGENTS.md rule 3) |
+| `--key-file PATH` | env var, then `~/.comfy_api_key` | File holding the Comfy Cloud API key. Only needed when the key is somewhere else (see AGENTS.md rule 3) |
+| `--dry-run` | off | Free check: validates the flags and the prompt and prints the API graph; nothing is uploaded or submitted. A file already on the Cloud account shows by its name, a local file as `<upload:NAME>` |
 
 ## Model and inference notes
 

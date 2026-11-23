@@ -25,6 +25,7 @@ import uuid
 DEFAULT_BASE_URL = "https://cloud.comfy.org"
 KEY_ENV_VARS = ("COMFY_API_KEY", "COMFYUI_API_KEY")
 DEFAULT_KEY_FILE = "/home/workdir/.grok/secrets/comfy_api_key"  # Grok sandbox only; optional
+HOME_KEY_FILE = "~/.comfy_api_key"  # everywhere else; optional
 OUT_ENV = "HARNESS_OUT"  # base output folder override (each tool adds its own subfolder)
 RESUME_ARGS = []  # flags a tool wants repeated on the `next:` line (set via resume_args())
 TERMINAL_OK = {"completed", "success"}
@@ -60,11 +61,96 @@ def report(e, pid=None):
     """Print a Fail as the standard result block and return its exit code."""
     if pid and "prompt_id" not in e.extra:
         e.extra["prompt_id"] = pid
+    _record_update(status=e.status, error=None if e.status == "pending" else e.error)
+    meta = RECORD["path"]
     if e.status == "pending":
-        emit(status=e.status, detail=e.error, **e.extra)
+        seed = (RECORD["data"] or {}).get("settings", {}).get("seed")
+        emit(status=e.status, detail=e.error, seed=seed, meta=meta, **e.extra)
     else:
-        emit(status=e.status, error=e.error, **e.extra)
+        emit(status=e.status, error=e.error, meta=meta, **e.extra)
     return e.code
+
+
+# ---------------------------------------------------------------- run record (sidecar)
+# Every submitted job gets sidecars/<output stem>.json in its output folder: tool, version,
+# prompt_id, status, the full settings (prompt, negative, refs, seed, model, ...),
+# and the output paths once done. --resume finds it by prompt_id, so a resumed job
+# keeps its file names and reports its settings again. Never holds the API key.
+RECORD = {"path": None, "data": None}
+SIDECAR_DIR = "sidecars"  # under the output folder; gitignored
+_SETTINGS_SKIP = {"key_file", "base_url", "dry_run", "resume", "cancel", "filter", "wait",
+                  "stall", "out"}
+
+
+def _now():
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+def _settings(args):
+    return {k: v for k, v in sorted(vars(args).items())
+            if k not in _SETTINGS_SKIP and not k.startswith("list_")}
+
+
+def _record_write():
+    path, data = RECORD["path"], RECORD["data"]
+    if not path:
+        return
+    try:  # a record that can't be written must never fail or block the run
+        tmp = path + ".part"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1, ensure_ascii=False, default=str)
+            f.write("\n")
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _record_update(**fields):
+    if RECORD["data"] is None:
+        return
+    RECORD["data"].update({k: v for k, v in fields.items() if v is not None})
+    RECORD["data"]["updated_at"] = _now()
+    _record_write()
+
+
+def record_submitted(args, version, pid):
+    """Start the run record right after a successful submit."""
+    tool = os.path.splitext(os.path.basename(sys.argv[0]))[0]
+    folder = os.path.join(args.out, SIDECAR_DIR)
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError:
+        return  # no record rather than a failed run
+    RECORD["path"] = os.path.join(folder, args.local_prefix + ".json")
+    RECORD["data"] = {"tool": tool, "version": version, "prompt_id": pid,
+                      "status": "submitted", "submitted_at": _now(),
+                      "local_prefix": args.local_prefix, "settings": _settings(args)}
+    _record_write()
+
+
+def record_resume(args, pid):
+    """Find the record of job `pid` in <args.out>/sidecars and restore its settings onto args.
+
+    Returns the original file-name stem, or None if there is no record (the job was
+    submitted elsewhere or the record was deleted)."""
+    folder = os.path.join(args.out, SIDECAR_DIR)
+    try:
+        names = sorted(n for n in os.listdir(folder) if n.endswith(".json"))
+    except OSError:
+        return None
+    for name in names:
+        path = os.path.join(folder, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("prompt_id") == pid and "settings" in data:
+            RECORD["path"], RECORD["data"] = path, data
+            for k, v in data["settings"].items():
+                setattr(args, k, v)
+            return data.get("local_prefix")
+    return None
 
 
 def interrupted(pid):
@@ -156,7 +242,8 @@ def load_key(key_file):
         val = os.environ.get(var, "").strip()
         if val:
             return val
-    for path in ([key_file] if key_file else []) + [DEFAULT_KEY_FILE]:
+    for path in ([key_file] if key_file else []) + [DEFAULT_KEY_FILE,
+                                                     os.path.expanduser(HOME_KEY_FILE)]:
         try:
             with open(path) as f:
                 val = f.read().strip()
@@ -164,8 +251,8 @@ def load_key(key_file):
                 return val
         except OSError:
             continue
-    raise Fail("error", f"no API key: set {'/'.join(KEY_ENV_VARS)} or --key-file "
-                        f"(default {DEFAULT_KEY_FILE})", 3)
+    raise Fail("error", f"no API key: set {'/'.join(KEY_ENV_VARS)}, pass --key-file, or put it "
+                        f"in {HOME_KEY_FILE}", 3)
 
 
 # ---------------------------------------------------------------- job flow
@@ -339,12 +426,28 @@ def finish(api, pid, status, st, out_dir, local_prefix, default_ext):
     return paths
 
 
+def dry_name(path):
+    """What a --dry-run shows for an input: <upload:NAME> for a local file (uploaded on a
+    real run), or the name itself when it isn't a local file (used as a file already on
+    the Cloud account)."""
+    return f"<upload:{os.path.basename(path)}>" if os.path.isfile(path) else path
+
+
+def warn_negative_ignored(negative, cfg, default=""):
+    """At CFG <= 1 the negative prompt has no effect; say so instead of ignoring it silently."""
+    if negative and negative.strip() and negative != default and cfg is not None and cfg <= 1:
+        print(f"warning: CFG is {cfg:g}, so the negative prompt has no effect "
+              f"(it only works above CFG 1)")
+
+
 def emit_paths(paths):
+    _record_update(status="completed", outputs=list(paths), completed_at=_now())
     emit(status="completed", path=paths[0] if len(paths) == 1 else None)
     if len(paths) > 1:
         print("paths:")
         for p in paths:
             print(f"  {p}")
+    emit(meta=RECORD["path"])
 
 
 # ---------------------------------------------------------------- catalog

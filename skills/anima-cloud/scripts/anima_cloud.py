@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comfy_cloud as cc  # noqa: E402
 from comfy_cloud import Fail, emit  # noqa: E402
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 OUT_SUBDIR = "anima"  # default --out: see comfy_cloud.default_out()
 
 # ---------------------------------------------------------------- baked config
@@ -125,6 +125,9 @@ def build_parser():
     p = cc.Parser(prog="anima_cloud", description=__doc__,
                   formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--prompt", help="positive prompt (tags)")
+    p.add_argument("--prompt-file", metavar="FILE",
+                   help="read the prompt from FILE ('-' = stdin); keeps line breaks, "
+                        "e.g. for dataset-tag prompts")
     p.add_argument("--negative", default=None, help="negative prompt (default: empty)")
     p.add_argument("--no-quality", action="store_true", help=argparse.SUPPRESS)  # no-op while QUALITY_PREFIX is empty
     p.add_argument("--variant", default=DEFAULT_VARIANT, choices=sorted(VARIANTS))
@@ -182,8 +185,19 @@ def validate(args, parser):
         args.seed = random.randint(0, 2**50)
     if args.seed < 0 or args.seed >= 2**64:
         parser.error("--seed must be 0..2^64-1")
-    if not args.prompt:
-        parser.error("--prompt is required")
+    if args.prompt and args.prompt_file:
+        parser.error("use --prompt or --prompt-file, not both")
+    if args.prompt_file:
+        try:
+            if args.prompt_file == "-":
+                args.prompt = sys.stdin.read()
+            else:
+                with open(args.prompt_file, encoding="utf-8") as f:
+                    args.prompt = f.read()
+        except OSError as e:
+            parser.error(f"cannot read --prompt-file: {e.strerror}")
+    if not (args.prompt or "").strip():
+        parser.error("--prompt or --prompt-file is required")
     if args.steps is not None and not 1 <= args.steps <= 150:
         parser.error("--steps must be 1..150")
     if args.cfg is not None and not 0 <= args.cfg <= 30:
@@ -311,6 +325,7 @@ def main(argv=None):
                           file=sys.stderr if args.dry_run else sys.stdout)
                 set_prefix(args)
             resolve_sampling(args)
+            cc.warn_negative_ignored(args.negative, args.sampling["cfg"])
             graph = build_graph(args)
             if args.dry_run:
                 print(json.dumps({"prompt": graph}, indent=1))
@@ -329,17 +344,22 @@ def main(argv=None):
         cc.resume_args(args.out, args.key_file)
         if args.resume:
             pid = args.resume
-            local_prefix = f"anima_job_{pid[:8]}"
+            local_prefix = cc.record_resume(args, pid) or f"anima_job_{pid[:8]}"
         else:
             pid = cc.submit(api, graph)
+            args.model_used = getattr(args, "model_name", None) or VARIANTS[args.variant]["unet"]
+            cc.record_submitted(args, VERSION, pid)
             local_prefix = args.local_prefix
 
         status, st = cc.wait_for_job(api, pid, args.wait, args.stall)
         cc.emit_paths(cc.finish(api, pid, status, st, args.out, local_prefix, ".png"))
-        if not args.resume:
+        if not args.resume or cc.RECORD["data"]:
             emit(variant=args.variant, size=f"{args.width}x{args.height}", seed=args.seed)
             emit(model=getattr(args, "model_name", None) or VARIANTS[args.variant]["unet"],
                  loader=getattr(args, "model_loader", "unet"), sampling=sampling_line(args))
+            if args.use_hires_lora:
+                emit(hires_lora=f"{HIRES_LORA} (auto at >= 2 MP; --hires-lora off to skip)"
+                     if args.hires_lora == "auto" else HIRES_LORA)
         emit(prompt_id=pid)
         return 0
     except Fail as e:

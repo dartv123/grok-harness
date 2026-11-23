@@ -20,6 +20,7 @@ python3 /home/workdir/grok-harness/skills/anima-cloud/scripts/anima_cloud.py --p
 
 | Flag | Default | Meaning |
 |---|---|---|
+| `--prompt-file FILE` | none | Read the prompt from a file instead of `--prompt` (`-` reads stdin). Keeps line breaks; needed for dataset-tag prompts (see references/prompting.md) |
 | `--negative "<tags>"` | empty | Negative prompt |
 | `--width W --height H` | 832 × 1216 | Multiples of 16, between 256 and 4096. Examples: 1216×832 landscape, 1024×1024 square |
 | `--seed N` | random | Always reported; reuse it to reproduce or tweak an image |
@@ -27,12 +28,16 @@ python3 /home/workdir/grok-harness/skills/anima-cloud/scripts/anima_cloud.py --p
 | `--loader KIND` | `auto` | Loader for `--ckpt`: `auto` \| `unet` (UNETLoader) \| `ckpt` (CheckpointLoaderSimple) |
 | `--batch N` | 1 | 1–8 images in one job |
 | `--lora "file.safetensors:0.8"` | none | Extra LoRA. Repeatable; strength defaults to 1.0 |
+| `--hires-lora auto\|on\|off` | `auto` | The high-res aesthetic LoRA: `auto` turns it on at 2 MP and above. `off` only when the user asks |
 | `--steps N` / `--cfg X` | 20 / 2 | Override steps or CFG. Only when the user asks |
 | `--sampler NAME` / `--scheduler NAME` | `er_sde` / `simple` | Override the sampler or scheduler (`--list-models sampler` / `scheduler`). Only when the user asks |
 | `--out DIR` | see AGENTS.md | Output folder (default: the `anima` subfolder; see "Output folder" in AGENTS.md) |
-| `--key-file PATH` | env var | File holding the Comfy Cloud API key, when the user keeps it in a file instead of `COMFY_API_KEY` (see AGENTS.md rule 3) |
+| `--key-file PATH` | env var, then `~/.comfy_api_key` | File holding the Comfy Cloud API key. Only needed when the key is somewhere else (see AGENTS.md rule 3) |
+| `--dry-run` | off | Free check: validates the flags and the prompt and prints the API graph; nothing is uploaded or submitted. A file already on the Cloud account shows by its name, a local file as `<upload:NAME>` |
 
-Images of 2 MP or more (for example 1536×1536) automatically use a high-res aesthetic LoRA. You don't need to do anything for this.
+Images of 2 MP or more (for example 1536×1536) automatically use a high-res aesthetic LoRA. You don't need to do anything for this; the result block shows a `hires_lora:` line when it was used.
+
+`variant:` in the result block is the tool's baked sampling setup for the default model. Only `base` exists today (divingAnima v9.0, 20 steps, CFG 2), so you never need to choose it.
 
 ## Model and inference notes
 
@@ -80,12 +85,13 @@ python3 /home/workdir/grok-harness/skills/anima-cloud/scripts/anima_cloud.py --l
 ## Example
 
 ```bash
-python3 /home/workdir/grok-harness/skills/anima-cloud/scripts/anima_cloud.py --prompt "1girl, silver hair, school uniform, cherry blossoms, smile" --width 832 --height 1216
+python3 /home/workdir/grok-harness/skills/anima-cloud/scripts/anima_cloud.py --prompt "masterpiece, best quality, safe, 1girl, silver hair, school uniform, cherry blossoms, smile" --width 832 --height 1216
 ```
 
 ```
 status: completed
 path: /workspace/artifacts/anima/anima_base_261110-221500_s4815162342.png
+meta: /workspace/artifacts/anima/sidecars/anima_base_261110-221500_s4815162342.json
 variant: base
 size: 832x1216
 seed: 4815162342
@@ -94,3 +100,5 @@ loader: unet
 sampling: 20 steps, CFG 2, er_sde/simple
 prompt_id: 1234abcd-...
 ```
+
+At 2 MP and above the block also has a `hires_lora:` line. `meta:` is the run record (see "Run records" in AGENTS.md).

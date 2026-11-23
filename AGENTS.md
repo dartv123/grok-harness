@@ -33,18 +33,32 @@ Then open the `SKILL.md` for the task at hand.
 
 1. **Tools are black boxes.** Don't read, unpack, modify or debug scripts (including `skills/_shared/`) or anything under `dev/` unless the user explicitly asks. Run the documented commands and act on the output.
 2. **Every submission costs credits.** Submit once per user request. Never resubmit to get around a pending, stalled or failed job. Don't try variations the user didn't ask for.
-3. **Secrets.** The tools read the API key from `COMFY_API_KEY` or `COMFYUI_API_KEY`, from `--key-file PATH`, or (in Grok's sandbox only) `/home/workdir/.grok/secrets/comfy_api_key`. **Outside Grok's sandbox, the key is in `~/.comfy_api_key`: add `--key-file ~/.comfy_api_key` to every command** (including the `next:` / `--resume` ones, which keep it for you), unless the user says otherwise. If none of these is set up, ask the user. Don't search the filesystem for keys. Never print, echo, log or paste a key, including in commands you show.
+3. **Secrets.** The tools find the API key themselves, in this order: `COMFY_API_KEY` or `COMFYUI_API_KEY`, `--key-file PATH`, `/home/workdir/.grok/secrets/comfy_api_key` (Grok's sandbox), then `~/.comfy_api_key` (everywhere else). So normally you pass nothing. Use `--key-file` only when the user says the key is somewhere else. If a tool exits 3 with "no API key", ask the user. Don't search the filesystem for keys. Never print, echo, log or paste a key, including in commands you show.
 4. **Showing results.** When a run completes, show the user every file listed in `path:` or `paths:`. Those paths are absolute and always correct. Use them as printed and don't guess the location. See "Output folder" below.
 
 ## Output folder
 
-Unless you pass `--out DIR`, each tool saves to a subfolder named after it, in the first of these that applies:
+Unless you pass `--out DIR`, each tool saves to its own subfolder (named in its SKILL.md: the skill's name, except `anima` for `anima-cloud`), in the first of these that applies:
 
 1. `$HARNESS_OUT/<tool>`, if the `HARNESS_OUT` environment variable is set
 2. `/workspace/artifacts/<tool>`, if `/workspace` exists (Grok's sandbox)
 3. `./artifacts/<tool>`, under the current directory
 
 The folder is checked before anything is submitted. If it can't be created, the tool exits 3 and no credits are spent.
+
+## Run records
+
+Every submitted job gets a `.json` record in a `sidecars/` folder inside its output folder, with the output's file name (`sidecars/<name>.json` for `<name>.png` or `.mp4`). Its path is printed on the `meta:` line. It holds the tool and version, the `prompt_id`, the status, the full settings (prompt and negative exactly as sent, references, seed, model, sampling, LoRAs) and, once done, the output paths. It never contains the API key.
+
+- **To check or repeat a previous run,** read its record instead of asking the user or guessing: the exact prompt and seed are there.
+- **Reading `settings`:** it is the tool's full internal state. Flags the user didn't pass show as `null` (for example `cfg`, `steps`, `ckpt`); the values actually used sit beside them (`sampling`, `seed`, and the model as `model_name`, `model_used` or `model`). `prompt` is what you passed; a `full_prompt` or `prompt_text` field is the text actually sent.
+- **`--resume`** finds the record by `prompt_id`, keeps the original file names, and prints the full result block again.
+- Don't edit or delete records unless the user asks.
+
+## Before you pay
+
+- **`--dry-run`** is a free check on every tool: it validates the flags and the prompt and prints the API graph (JSON only, exit 0). A problem prints the usual `status: error` block and exits 3. Nothing is uploaded or submitted. Without `--seed` the dry run draws its own random seed, so it won't match the paid run; pass the same `--seed` to both when that matters.
+- **Files already on the user's Comfy Cloud account** (for example a hashed name like `f4fb…a687.png`): pass the file name as-is where a local path would go. The tool uses it directly and prints a `warning:` saying so.
 
 ## Output and exit codes (all tools)
 
@@ -53,7 +67,7 @@ Each tool prints a few `key: value` lines, including `status:`, and exits with o
 | Exit | `status` | What to do |
 |---|---|---|
 | 0 | `completed` | Show the files in `path:` / `paths:`. |
-| 4 | `pending` | The job is still running. Run the exact command on the `next:` line, as many times as needed. It never starts a new job. |
+| 4 | `pending` | The job is still running. Run the exact command on the `next:` line, as many times as needed. It never starts a new job. You may append `--wait N` (seconds, for example `--wait 300`) so each call waits longer; keep it under your own tool-call time limit. The pending block also shows `seed:` and `meta:`. |
 | 1 | `error` / `failed` / `cancelled` | The job or request was rejected. Tell the user the `error:` line. Don't retry unless asked. |
 | 2 | `error` / `stalled` | Network or service problem. Tell the user. You may run `--resume <prompt_id>` once. |
 | 3 | `error` | Key, credits, auth or a bad flag. Tell the user the `error:` line. Don't retry. |

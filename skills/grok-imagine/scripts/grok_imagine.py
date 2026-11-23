@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comfy_cloud as cc  # noqa: E402
 from comfy_cloud import Fail, emit  # noqa: E402
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 OUT_SUBDIR = "grok-imagine"  # default --out: see comfy_cloud.default_out()
 
 # ---------------------------------------------------------------- baked config
@@ -265,7 +265,7 @@ def main(argv=None):
         if not (args.resume or args.cancel):
             validate(args, parser)
             if args.dry_run:
-                args.ref_names = [f"<upload:{os.path.basename(r)}>" for r in args.refs]
+                args.ref_names = [cc.dry_name(r) for r in args.refs]
                 print(json.dumps({"prompt": build_graph(args)}, indent=1))
                 return 0
 
@@ -279,15 +279,16 @@ def main(argv=None):
         cc.resume_args(args.out, args.key_file)
         if args.resume:
             pid = args.resume
-            local_prefix = f"grok_job_{pid[:8]}"
+            local_prefix = cc.record_resume(args, pid) or f"grok_job_{pid[:8]}"
         else:
             args.ref_names = resolve_refs(api, args.refs)
             pid = cc.submit(api, build_graph(args), partner=True)
+            cc.record_submitted(args, VERSION, pid)
             local_prefix = args.local_prefix
 
         status, st = cc.wait_for_job(api, pid, args.wait, args.stall, interval=2.0)
         cc.emit_paths(cc.finish(api, pid, status, st, args.out, local_prefix, ".png"))
-        if not args.resume:
+        if not args.resume or cc.RECORD["data"]:
             emit(image=result_line(args), seed=args.seed)
         emit(prompt_id=pid)
         return 0

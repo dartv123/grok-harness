@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comfy_cloud as cc  # noqa: E402
 from comfy_cloud import Fail, emit  # noqa: E402
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 OUT_SUBDIR = "minimax-ref2v"  # default --out: see comfy_cloud.default_out()
 
 # ---------------------------------------------------------------- baked config
@@ -391,8 +391,8 @@ def main(argv=None):
         if not (args.resume or args.cancel or args.list_models):
             validate(args, parser)
             if args.dry_run:
-                args.ref_names = [f"<upload:{os.path.basename(r)}>" for r in args.refs]
-                args.video_names = [f"<upload:{os.path.basename(v)}>" for v in args.videos]
+                args.ref_names = [cc.dry_name(r) for r in args.refs]
+                args.video_names = [cc.dry_name(v) for v in args.videos]
                 print(json.dumps({"prompt": build_graph(args)}, indent=1))
                 return 0
 
@@ -411,17 +411,18 @@ def main(argv=None):
         cc.resume_args(args.out, args.key_file)
         if args.resume:
             pid = args.resume
-            local_prefix = f"ref2v_job_{pid[:8]}"
+            local_prefix = cc.record_resume(args, pid) or f"ref2v_job_{pid[:8]}"
         else:
             args.aspect = resolve_aspect(api, args.aspect)
             args.ref_names = resolve_refs(api, args.refs, "image")
             args.video_names = resolve_refs(api, args.videos, "video")
             pid = cc.submit(api, build_graph(args))
+            cc.record_submitted(args, VERSION, pid)
             local_prefix = args.local_prefix
 
         status, st = cc.wait_for_job(api, pid, args.wait, args.stall, interval=3.0)
         cc.emit_paths(cc.finish(api, pid, status, st, args.out, local_prefix, ".mp4"))
-        if not args.resume:
+        if not args.resume or cc.RECORD["data"]:
             emit(clip=f"{args.duration:g}s, {FPS} fps, {args.frames} frames, {args.aspect}",
                  refs=len(args.refs), videos=len(args.videos),
                  audio="video 1 soundtrack (1:1)" if args.passthrough_audio else "generated",

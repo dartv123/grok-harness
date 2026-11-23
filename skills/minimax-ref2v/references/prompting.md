@@ -31,7 +31,7 @@ non_diegetic_music:
 ## Labels
 
 - `<Picture N>` is the Nth `--ref` image (1-based, in command-line order).
-- `<Subject N>` is a reusable visible thing: a person, outfit, object, room or style. Number subjects from 1 independently of pictures.
+- `<Subject N>` is a reusable visible thing: a person, outfit, object, room or style. Number subjects from 1 independently of pictures. A subject can come from a picture, from a video, or only from your words (a setting the user describes with no picture of it is fine as `<Subject 3>`; just describe it fully).
 - If a picture only supplies a person, product or room, describe it as a Subject line. Do not also create a standalone `<Picture N>` line, unless that image is a literal first frame or keyframe.
 - One subject can combine pictures (face from Picture 1, outfit from Picture 2). One picture can give several subjects.
 - A label keeps one meaning in every section. Never use a label that is not defined in `subject_definitions` and wired as a `--ref`.
@@ -72,6 +72,7 @@ Fill-in prompts for the common jobs are in [templates.md](templates.md): one pic
 - **Exact soundtrack wanted?** `fully_copy` in the prompt alone does not reproduce the track; the model generates new audio. Run with `--video-audio both` (the model hears it and the output carries it unchanged) or `passthrough` (output only; then don't mention `<Audio N>`).
 - **No audio reference wanted?** Pass `--video-audio off`, and don't mention `<Audio N>`.
 - **Don't over-prompt motion.** If a video supplies the performance, write "follow `<Video 1>`" with the same beats and timestamps instead of a second stroke-by-stroke description; invented extra motion fights the clip.
+- **The video's outfit beats "outfit from `<Picture 1>`".** With a video wired, always describe the wanted wardrobe in words: colours, garments and materials ("a plum-purple leather-look blazer over a matching plum leather pencil skirt"), in `subject_definitions` and again where the subject first appears in `[Shot 1]`. Saying only "the outfit from `<Picture 1>`", even with "discard the dancer's red top", let the video's red top through in a live test; the same run with the outfit spelled out kept the pictures' outfit.
 - **The video's face beats your pictures.** A close, face-filling clip carries more identity than a still in a different pose, and the source performer can win. Define a motion dummy subject, and make the pictures win:
 
 ```text

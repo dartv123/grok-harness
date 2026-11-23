@@ -24,7 +24,7 @@ python3 /home/workdir/grok-harness/skills/minimax-ref2v/scripts/minimax_ref2v.py
   --prompt-file /tmp/ref2v_prompt.txt --ref /workspace/a.png --ref /workspace/b.png
 ```
 
-- **`--ref`** is a reference image: up to 5 (png, jpg or webp, up to 25 MB each), repeatable. Local files are uploaded for you. **Order matters:** the first `--ref` is `<Picture 1>` in the prompt, the second `<Picture 2>`, and so on. Start with 2 to 4.
+- **`--ref`** is a reference image: up to 5 (png, jpg or webp, up to 25 MB each), repeatable. Local files are uploaded for you; a bare file name that isn't a local file (such as `f4fb…a687.png`) is used as a picture already on the user's Cloud account, and the tool prints a `warning:` saying so. **Order matters:** the first `--ref` is `<Picture 1>` in the prompt, the second `<Picture 2>`, and so on. Start with 2 to 4.
 - **`--video`** is a reference video for motion and camera: up to 3 (mp4, webm, mov or mkv, up to 100 MB each), repeatable, in order `<Video 1>`, `<Video 2>`. Its soundtrack is passed to the model as `<Audio N>` with the same number; `--video-audio` changes that (below). By default only the first frames matching `--duration` are loaded; `--video-skip` and `--video-frames` pick a different span.
 - **At least one `--ref` or `--video` is required.**
 - **The prompt is sent exactly as written.** It must be the full six-section brick. The tool refuses a prompt that mentions a `<Picture N>`, `<Video N>` or `<Audio N>` with no matching file (`--force-prompt` skips the check).
@@ -49,9 +49,14 @@ python3 /home/workdir/grok-harness/skills/minimax-ref2v/scripts/minimax_ref2v.py
 | `--sampler NAME` / `--scheduler NAME` | `res_multistep` / `simple` | Override the sampler or scheduler. Only when the user asks |
 | `--ckpt NAME` | baked model | Override the diffusion model (exact filename; `--list-models model` shows what is on the account) |
 | `--out DIR` | see AGENTS.md | Output folder (default: the `minimax-ref2v` subfolder; see "Output folder" in AGENTS.md) |
-| `--key-file PATH` | env var | File holding the Comfy Cloud API key, when the user keeps it in a file instead of `COMFY_API_KEY` (see AGENTS.md rule 3) |
+| `--key-file PATH` | env var, then `~/.comfy_api_key` | File holding the Comfy Cloud API key. Only needed when the key is somewhere else (see AGENTS.md rule 3) |
+| `--dry-run` | off | Free check: validates the flags and the prompt and prints the API graph; nothing is uploaded or submitted. A file already on the Cloud account shows by its name, a local file as `<upload:NAME>` |
 
 **If the user wants the reference video's own sound in the result, use `--video-audio both`** (or `passthrough`). With the default `ref` the model generates new audio and does not copy the track, even when the prompt says `fully_copy`. The output keeps the track from video 1's start, so match `--duration` to the clip.
+
+**`both` or `passthrough`?** Use `passthrough` when the clip only donates motion or camera and its sound just has to end up in the result; then don't mention `<Audio N>` in the prompt. Use `both` when mouth or body must follow the sound (dialogue, singing, lipsync, a beat the dance must hit); then cite `<Audio 1>` as `fully_copy` in the prompt.
+
+**Clip length.** A clip just under a 5 / 10 / 15 s step is fine: a 5.0 s clip in a `--duration 5` job (124 frames, 5.17 s) works, and a passed-through soundtrack simply ends about 0.1 s before the picture.
 
 Lightning is a fast pass and can be sloppy on identity and cadence. If the person in the clip doesn't match the references, tell the user and offer `--no-lightning` (and `--ref-size max`) instead of resubmitting on your own.
 

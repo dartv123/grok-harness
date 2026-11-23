@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 out/
 artifacts/
+# Run records the tools write under <output folder>/sidecars/, wherever --out points
+sidecars/
 
 # graft's local code index: regenerable (`graft build`), not committed.
 /graft/

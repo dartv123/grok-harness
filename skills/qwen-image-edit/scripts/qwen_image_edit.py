@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comfy_cloud as cc  # noqa: E402
 from comfy_cloud import Fail, emit  # noqa: E402
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 OUT_SUBDIR = "qwen-image-edit"  # default --out: see comfy_cloud.default_out()
 
 # ---------------------------------------------------------------- baked config
@@ -359,6 +359,7 @@ def validate(args, parser):
     if args.ckpt and not os.path.splitext(args.ckpt)[1]:
         args.model_name = args.ckpt + ".safetensors"
     resolve_sampling(args)
+    cc.warn_negative_ignored(args.negative, args.cfg_used, DEFAULT_NEGATIVE)
 
     # A partial denoise starts from the reference's own latent; an empty latent at
     # denoise < 1 only partly denoises noise and comes out as a flat field.
@@ -448,7 +449,7 @@ def main(argv=None):
         if not (args.resume or args.cancel or args.list_models):
             validate(args, parser)
             if args.dry_run:
-                args.ref_names = [f"<upload:{os.path.basename(r)}>" for r in args.refs]
+                args.ref_names = [cc.dry_name(r) for r in args.refs]
                 print(json.dumps({"prompt": build_graph(args)}, indent=1))
                 return 0
 
@@ -469,15 +470,16 @@ def main(argv=None):
         cc.resume_args(args.out, args.key_file)
         if args.resume:
             pid = args.resume
-            local_prefix = f"qwen_job_{pid[:8]}"
+            local_prefix = cc.record_resume(args, pid) or f"qwen_job_{pid[:8]}"
         else:
             args.ref_names = [resolve_ref(api, r) for r in args.refs]
             pid = cc.submit(api, build_graph(args))
+            cc.record_submitted(args, VERSION, pid)
             local_prefix = args.local_prefix
 
         status, st = cc.wait_for_job(api, pid, args.wait, args.stall, interval=3.0)
         cc.emit_paths(cc.finish(api, pid, status, st, args.out, local_prefix, ".png"))
-        if not args.resume:
+        if not args.resume or cc.RECORD["data"]:
             emit(image=f"{args.setup}, {len(args.refs)} ref(s), latent {latent_line(args)}",
                  sampling=sampling_line(args),
                  loras=loras_line(args),

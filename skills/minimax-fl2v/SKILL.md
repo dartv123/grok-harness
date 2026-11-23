@@ -47,7 +47,8 @@ python3 /home/workdir/grok-harness/skills/minimax-fl2v/scripts/minimax_fl2v.py \
 | `--sampler NAME` / `--scheduler NAME` | `res_multistep` / `simple` | Override the sampler or scheduler. Only when the user asks |
 | `--ckpt NAME` | `minimax_h3_fl2va_pruned_int8_convrot.safetensors` | Override the diffusion model (exact filename). See Models |
 | `--out DIR` | see AGENTS.md | Output folder (default: the `minimax-fl2v` subfolder; see "Output folder" in AGENTS.md) |
-| `--key-file PATH` | env var | File holding the Comfy Cloud API key, when the user keeps it in a file instead of `COMFY_API_KEY` (see AGENTS.md rule 3) |
+| `--key-file PATH` | env var, then `~/.comfy_api_key` | File holding the Comfy Cloud API key. Only needed when the key is somewhere else (see AGENTS.md rule 3) |
+| `--dry-run` | off | Free check: validates the flags and the prompt and prints the API graph; nothing is uploaded or submitted. A file already on the Cloud account shows by its name, a local file as `<upload:NAME>` |
 
 **Model presets.** Some models need their own sampler, scheduler, steps or lightning setting. Those are stored in the tool and apply automatically when `--ckpt` (or the default model) matches, so don't pass sampling flags to compensate for a model. The `sampling:` result line ends in `(preset)` when one was used. `--list-presets` shows them. Explicit flags still win, and `--no-preset` ignores the preset; use either only when the user asks.
 

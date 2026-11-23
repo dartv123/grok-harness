@@ -54,7 +54,9 @@ Use this for Western digital painting, fantasy illustration, oil-painting or abs
 
 ## 6. Examples
 
-**Tags (official style):**
+**How many tags?** Aim for about 12 to 20: quality and safety, the subject and its count, the character or a short appearance list, pose and expression, outfit, and setting. Stop when a new tag repeats an earlier one (`newest` already implies a recent year; `score_5` and `normal quality` both just set quality) or describes something too small to show at this size. The first example below is the model card's own, deliberately exhaustive; use it to see the vocabulary, not as a target length.
+
+**Tags (official style, from the model card):**
 ```
 year 2025, newest, normal quality, score_5, highres, safe, 1girl, oomuro sakurako, yuru yuri, @nnn yryr, smile, brown hair, hat, solo, fur-trimmed gloves, open mouth, long hair, gift box, fang, skirt, red gloves, blunt bangs, one eye closed, brown eyes, santa costume, red hat, white background, holding bag, looking at viewer, ;d, red capelet
 ```
@@ -76,10 +78,20 @@ masterpiece, best quality, newest, safe, 1boy, solo, silver hair, short hair, re
 
 A typical negative for SFW work (`--negative`):
 ```
-worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, nsfw, explicit
+worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, bad anatomy, bad hands, extra fingers, missing fingers, nsfw, explicit
 ```
 
-## 7. Common mistakes
+**Hands and anatomy.** The anatomy tags above reduce, but don't eliminate, malformed hands. Hands also come out better when they are large in the frame or doing something simple (`hand on hip`, `hands in pockets`), and worse when small, overlapping or holding detailed props. If a result has bad hands, show it and tell the user; a rerun with a new `--seed` is the fix, but only when the user asks for it (AGENTS.md rule 2). Negatives only work above CFG 1; the tool warns if one would be ignored.
+
+## 7. Getting what you asked for
+
+- **Name every visible piece of clothing, top to bottom.** Anything you leave out is up to the model, and it often drops it: a sweater with no legwear named can come back as a bare-legged sweater dress. For a practical outfit, say it in tags and prose: `pants` / `jeans` / `long skirt`, `boots`, `long coat`.
+- **Effects need a tag as well as the sentence.** Prose alone ("the lighthouse beam sweeps through the rain") tends to give a small flare. Add the visual tag for it (`light rays`, `light beam`, `backlighting`, `lens flare`, `spotlight` …) and mention where it is.
+- **Colours with no tag of their own** (amber, navy, teal…): use the nearest colour tag (`yellow eyes`, `blue coat`) and give the exact colour and material in the prose (`amber eyes`, `a navy oilskin coat`).
+- **Held props:** keep the prop large and in one hand (`holding lantern` plus "holds it up in her right hand"), and give the other hand something simple (at her side, on her hip). Small, two-handed or detailed grips are where hands break.
+- **Framing:** pick one framing tag so the outfit and hands are in view as intended: `portrait`, `upper body`, `cowboy shot` (thighs up) or `full body`.
+
+## 8. Common mistakes
 
 | Mistake | Fix |
 |---|---|
