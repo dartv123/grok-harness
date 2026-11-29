@@ -89,6 +89,16 @@ The photo of the harbor at dusk in <Picture 1>, excluding the white semi-transpa
 
 The watermark gets no Subject (it's removed), and its text isn't transcribed because it isn't kept.
 
+### E. A person from one photo in another photo's body and outfit (tested)
+
+Request: "put the woman from face.png into the body and outfit from body.png" (body.png is cropped at the neck). Pass the body photo as `<Picture 1>` and the portrait as `<Picture 2>`. Unlike some other edit models, H3 can reframe inside `<Picture 1>`'s canvas: ask for the framing to pull back so the whole head fits, and it shrinks the body to make room. Use a taller `--aspect` instead if the body's scale must not change.
+
+```
+The woman's body in <Picture 1>, from the shoulders down, wearing a short-sleeved red crop top with white printed logos on the chest and sleeves, high-waisted grey seamless leggings, a gold bracelet on her left wrist, and a white-strapped smartwatch with a gold chain bracelet on her right wrist, standing with her left hand on her hip against a plain light grey wall, is <Subject 1>. The head of the woman in <Picture 2>, with her face, black hair with side-swept bangs, medium-brown skin and small stud earring, is <Subject 2>. The target image shows a full woman who has the head of <Subject 2> on the body of <Subject 1>. <Subject 1> is partially preserved; its outfit, red crop top with logos, grey leggings, jewelry, hand-on-hip pose, body shape and grey background remain, while the framing is pulled back and slightly lower in the canvas so that the neck and a full head fit above the shoulders, with the black hair of <Subject 2> replacing the long wavy brown hair. <Subject 2> is partially preserved; her face, facial features, eyes, nose, mouth, gentle closed-lip smile, skin tone, and shoulder-length straight black hair with side-swept bangs remain, while her head is scaled and set naturally on the neck of <Subject 1>, facing the camera, with her hair falling over the shoulders and framing the top of the red crop top. The whole head, including the top of her hair, is visible inside the frame with a small margin of grey wall above it. The neck and skin tone blend smoothly between the head and the shoulders, soft even studio light from the front matches both pictures, and the hair casts a faint soft shadow on the shoulders and upper arms.
+```
+
+At the default 4 MP this kept the face clearly recognisable, and the outfit, pose and jewelry matched.
+
 ## Text-to-image (no `--ref`)
 
 There are no pictures or Subjects. Write one rich paragraph describing the target image: subject, setting, composition, materials, light direction and quality, color, style or medium, and any text in single quotes.
