@@ -5,7 +5,8 @@ Uploads up to 10 reference images (<Picture 1> is the image being edited), submi
 downloads the PNG. Python 3.10+ stdlib only (plus skills/_shared/comfy_cloud.py from this
 repo). Prints a short `key: value` block.
 
-The model is CFG-distilled: 6 steps, CFG 1, euler/simple, no negative prompt. Those are fixed.
+The model is CFG-distilled: 6 steps, CFG 1 and no negative prompt are fixed. The sampler and
+scheduler default to euler/simple and can be changed.
 
 Exit codes: 0 completed | 1 job failed/cancelled or workflow rejected (HTTP 400)
             2 network/server/stall error | 3 usage, key, credits or auth error
@@ -25,7 +26,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comfy_cloud as cc  # noqa: E402
 from comfy_cloud import Fail, emit  # noqa: E402
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 OUT_SUBDIR = "minimax-h3-image-edit"  # default --out: see comfy_cloud.default_out()
 
 # ---------------------------------------------------------------- baked config
@@ -33,7 +34,8 @@ OUT_SUBDIR = "minimax-h3-image-edit"  # default --out: see comfy_cloud.default_o
 UNET = "minimax_h3_image_pruned_int8_convrot.safetensors"
 TEXT_ENCODER = "qwen3vl_32b_minimax_h3_int8_convrot.safetensors"  # CLIPLoader type minimax
 VAE = "minimax_h3_image_vae_fp16.safetensors"
-STEPS, CFG, SAMPLER, SCHEDULER = 6, 1.0, "euler", "simple"  # distilled: don't change
+STEPS, CFG = 6, 1.0  # distilled: don't change
+DEFAULT_SAMPLER, DEFAULT_SCHEDULER = "euler", "simple"
 DEFAULT_MEGAPIXELS = 4.0     # the model is tuned around 2048x2048
 MP_MIN, MP_MAX = 1.0, 16.0   # Cloud's resize nodes stop at 16 MP
 MP_UNIT = 1024 * 1024        # 1 MP = 1024x1024, as ResolutionSelector counts it
@@ -42,6 +44,13 @@ MAX_REFS = 10                # image_0..image_9 (two-digit slot names would sort
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_PROMPT_CHARS = 16000     # about the model's 4096-token limit
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+
+# kind -> [(node class, input field)], first one present in /api/object_info wins
+LIST_KINDS = {
+    "model": [("UNETLoader", "unet_name")],
+    "sampler": [("KSampler", "sampler_name")],
+    "scheduler": [("KSampler", "scheduler")],
+}
 
 
 # ---------------------------------------------------------------- graph
@@ -80,7 +89,7 @@ def build_graph(a):
     g["neg"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["cond", 0]}}
     g["sampler"] = {"class_type": "KSampler",
                     "inputs": {"seed": a.seed, "steps": STEPS, "cfg": CFG,
-                               "sampler_name": SAMPLER, "scheduler": SCHEDULER, "denoise": 1,
+                               "sampler_name": a.sampler, "scheduler": a.scheduler, "denoise": 1,
                                "model": ["unet", 0], "positive": ["cond", 0],
                                "negative": ["neg", 0], "latent_image": ["cond", 1]}}
     g["decode"] = {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0],
@@ -140,6 +149,10 @@ def build_parser():
     p.add_argument("--size", metavar="WxH",
                    help="exact output size instead of --aspect/--megapixels, multiples of 32 "
                         "(for example 5472x3072)")
+    p.add_argument("--sampler", default=DEFAULT_SAMPLER,
+                   help=f"KSampler sampler (default {DEFAULT_SAMPLER}; --list-models sampler)")
+    p.add_argument("--scheduler", default=DEFAULT_SCHEDULER,
+                   help=f"KSampler scheduler (default {DEFAULT_SCHEDULER}; --list-models scheduler)")
     p.add_argument("--seed", type=int, default=None, help="default: random")
     p.add_argument("--ckpt", metavar="NAME", default=None,
                    help=f"override the diffusion model file (default {UNET})")
@@ -160,6 +173,9 @@ def build_parser():
                    help="print API JSON, upload and submit nothing (no key needed)")
     g.add_argument("--resume", metavar="PROMPT_ID", help="wait for / download an existing job")
     g.add_argument("--cancel", metavar="PROMPT_ID", help="remove a job from the queue")
+    g.add_argument("--list-models", choices=sorted(LIST_KINDS), metavar="KIND",
+                   help=f"list Cloud options: {', '.join(sorted(LIST_KINDS))}")
+    p.add_argument("--filter", default="", help="substring filter for --list-models")
     p.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     return p
 
@@ -267,7 +283,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     pid = None
     try:
-        if not (args.resume or args.cancel):
+        if not (args.resume or args.cancel or args.list_models):
             validate(args, parser)
             if args.dry_run:
                 args.ref_names = [cc.dry_name(r) for r in args.refs]
@@ -276,6 +292,11 @@ def main(argv=None):
 
         api = cc.Api(args.base_url, cc.load_key(args.key_file),
                      f"minimax_h3_image_edit/{VERSION}")
+        if args.list_models:
+            cc.print_names(args.list_models,
+                           cc.names_from_info(cc.object_info(api), LIST_KINDS[args.list_models]),
+                           args.filter)
+            return 0
         if args.cancel:
             cc.cancel(api, args.cancel)
             return 0
@@ -298,7 +319,7 @@ def main(argv=None):
         if not args.resume or cc.RECORD["data"]:
             emit(image=f"{len(args.refs)} ref(s)" if args.refs else "text-to-image",
                  size=size_line(args, paths[0] if paths else None),
-                 sampling=f"{STEPS} steps, CFG {CFG:g}, {SAMPLER}/{SCHEDULER} (fixed)",
+                 sampling=f"{STEPS} steps, CFG {CFG:g}, {args.sampler}/{args.scheduler}",
                  seed=args.seed,
                  model=args.model_name)
         emit(prompt_id=pid)

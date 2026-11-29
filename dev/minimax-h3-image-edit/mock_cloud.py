@@ -12,6 +12,8 @@ from urllib.parse import urlsplit, parse_qs
 API_PORT, STORE_PORT = int(sys.argv[1]), int(sys.argv[2])
 MODE = sys.argv[3]
 JOBS, UPLOADS, ASSETS = {}, {}, []
+SAMPLERS = ("euler", "euler_ancestral", "dpmpp_2m", "res_multistep")
+SCHEDULERS = ("simple", "normal", "beta", "sgm_uniform")
 PNG = b"\x89PNG\r\n\x1a\n" + b"p" * 4096
 
 
@@ -37,10 +39,14 @@ def check_graph(g):
         return [f"expected exactly one KSampler, found {len(ks)}"]
     ks = ks[0]
     inp = g[ks]["inputs"]
-    want = {"steps": 6, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1}
+    want = {"steps": 6, "cfg": 1.0, "denoise": 1}
     for k, v in want.items():
         if inp.get(k) != v:
             bad.append(f"KSampler {k} is {inp.get(k)!r}, the distilled model needs {v!r}")
+    if inp.get("sampler_name") not in SAMPLERS:
+        bad.append(f"sampler '{inp.get('sampler_name')}' is not on Cloud")
+    if inp.get("scheduler") not in SCHEDULERS:
+        bad.append(f"scheduler '{inp.get('scheduler')}' is not on Cloud")
 
     pos = link(g, ks, "positive")
     cond = pos[0] if pos and g.get(pos[0], {}).get("class_type") == "MiniMaxH3ImageConditioning" else None
@@ -216,6 +222,13 @@ class Api(BaseHTTPRequestHandler):
             if not q.get("filename", [""])[0].endswith(".png"):
                 return self.send(404, {"code": "nf", "message": "not a png"})
             return self.send(302, None, {"Location": f"http://127.0.0.1:{STORE_PORT}/bucket/{q['filename'][0]}?sig=abc"})
+        if u.path == "/api/object_info":
+            return self.send(200, {
+                "UNETLoader": {"input": {"required": {"unet_name": ["COMBO", {"options":
+                    ["minimax_h3_image_pruned_int8_convrot.safetensors"]}]}}},
+                "KSampler": {"input": {"required": {
+                    "sampler_name": ["COMBO", {"options": list(SAMPLERS)}],
+                    "scheduler": ["COMBO", {"options": list(SCHEDULERS)}]}}}})
         self.send(404, {"code": "nf", "message": "nf"})
 
 

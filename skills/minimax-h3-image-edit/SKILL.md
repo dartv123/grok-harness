@@ -36,12 +36,13 @@ python3 /home/workdir/grok-harness/skills/minimax-h3-image-edit/scripts/minimax_
 | `--aspect A` | `auto` | `auto` = `<Picture 1>`'s shape (`1:1` without `--ref`), or any `W:H` |
 | `--size WxH` | none | Exact output size instead (multiples of 32, for example `5472x3072`) |
 | `--seed N` | random | Reported; reuse it to reproduce or iterate on a caption |
-| `--ckpt NAME` | H3-Image int8 | Override the diffusion model file (exact filename) |
+| `--sampler`, `--scheduler` | `euler` / `simple` | KSampler names (`--list-models sampler` / `scheduler` shows Cloud's). Only when the user asks |
+| `--ckpt NAME` | H3-Image int8 | Override the diffusion model file (exact filename; `--list-models model`) |
 | `--out DIR` | see AGENTS.md | Output folder (default: the `minimax-h3-image-edit` subfolder; see "Output folder" in AGENTS.md) |
 | `--key-file PATH` | env var, then `~/.comfy_api_key` | File holding the Comfy Cloud API key. Only needed when the key is somewhere else (see AGENTS.md rule 3) |
 | `--force-upload` | off | Upload local files even when the same file is already on Cloud. Only when the user asks |
 
-There are no sampling, negative-prompt or LoRA flags: the model is distilled to run at exactly 6 steps, CFG 1, `euler`/`simple`, and other settings break it.
+Steps (6) and CFG (1) are fixed and there's no negative prompt or LoRA: the model is distilled for exactly that, and other values break it. The sampler and scheduler can change; `euler`/`simple` is what the official template uses.
 
 ## Size and cost
 
@@ -70,7 +71,7 @@ path: /workspace/artifacts/minimax-h3-image-edit/h3img_261129-120000_s4815162342
 meta: /workspace/artifacts/minimax-h3-image-edit/sidecars/h3img_261129-120000_s4815162342.json
 image: 1 ref(s)
 size: 2720x1536 (image 1's shape at 4 MP)
-sampling: 6 steps, CFG 1, euler/simple (fixed)
+sampling: 6 steps, CFG 1, euler/simple
 seed: 4815162342
 model: minimax_h3_image_pruned_int8_convrot.safetensors
 prompt_id: 1234abcd-...
