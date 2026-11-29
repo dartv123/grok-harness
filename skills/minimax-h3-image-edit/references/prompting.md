@@ -20,7 +20,7 @@ Define a Subject only if it is kept, changed, or donates a property.
 - **Granularity follows the edit.** For a person whose hat changes, define the person (or the person and the hat, if you need "person fully preserved, hat replaced"). Don't split a person into face, hair and hands unless those parts get different treatment.
 - **A parent can't be "fully preserved" while something inside it changes.**
 - **For a property donor, define the property, not the object:** `The color of the cup's body in <Picture 2> is <Subject 2>.`
-- **Readable text in a defined element:** transcribe it once here, exactly, in its original language and reading order. Never guess illegible text.
+- **Readable text in a defined element:** transcribe it once here, exactly, in its original language and reading order. Never guess illegible text: describe it by position and color instead ("the white printed logos on the chest and sleeves").
 - **No Subject number** for removed or fully replaced elements, or for brand-new content.
 
 ## Part 2: overview and relationships
