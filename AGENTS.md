@@ -58,6 +58,7 @@ Every submitted job gets a `.json` record in a `sidecars/` folder inside its out
 ## Before you pay
 
 - **`--dry-run`** is a free check on every tool: it validates the flags and the prompt and prints the API graph (JSON only, exit 0). A problem prints the usual `status: error` block and exits 3. Nothing is uploaded or submitted. Without `--seed` the dry run draws its own random seed, so it won't match the paid run; pass the same `--seed` to both when that matters.
+- **Local files aren't uploaded twice.** Before uploading a reference image or video, the tools check whether the same file is already on the user's Cloud account and reuse it; each file gets an `upload: <file>: reused` or `uploaded` line. Pass `--force-upload` only if the user asks for a fresh copy.
 - **Files already on the user's Comfy Cloud account** (for example a hashed name like `f4fb…a687.png`): pass the file name as-is where a local path would go. The tool uses it directly and prints a `warning:` saying so.
 
 ## Output and exit codes (all tools)

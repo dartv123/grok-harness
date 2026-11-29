@@ -1,6 +1,7 @@
 """Mock Comfy Cloud for qwen_image_edit. Usage: mock_cloud.py API_PORT STORE_PORT MODE
 
 MODE: ok | fail | slow | badnode | badupload
+Prints `UPLOAD:` for each real upload, so a test can see when a file was reused instead.
 Prints `LEAK!` to stderr if the API key is ever sent to the storage host, and
 `BADGRAPH:` if a submitted graph does not wire up the way the harness promises.
 """
@@ -10,7 +11,7 @@ from urllib.parse import urlsplit, parse_qs
 
 API_PORT, STORE_PORT = int(sys.argv[1]), int(sys.argv[2])
 MODE = sys.argv[3]
-JOBS, UPLOADS = {}, {}
+JOBS, UPLOADS, ASSETS = {}, {}, []
 PNG = b"\x89PNG\r\n\x1a\n" + b"p" * 4096
 IMAGE_KEYS = ("image1", "image2", "image3")
 ASPECTS = ("1:1 (Square)", "2:3 (Portrait Photo)", "3:2 (Photo)", "3:4 (Portrait Standard)",
@@ -238,6 +239,9 @@ class Api(BaseHTTPRequestHandler):
             fname, content = files["image"]
             name = hashlib.sha256(content).hexdigest() + "." + fname.rsplit(".", 1)[-1]
             UPLOADS[fname] = name
+            ASSETS.append({"name": fname, "size": len(content), "hash": name, "loader_path": name,
+                           "tags": ["input"]})
+            print(f"UPLOAD: {fname} -> {name}", file=sys.stderr)
             return self.send(200, {"name": name, "subfolder": "", "type": "input"})
         body = json.loads(raw)
         if self.path == "/api/prompt":
@@ -253,6 +257,14 @@ class Api(BaseHTTPRequestHandler):
         if self.path == "/api/queue":
             return self.send(200, {})
         self.send(404, {"code": "nf", "message": "nf"})
+
+    def do_HEAD(self):
+        if not self.auth(): return
+        u = urlsplit(self.path)
+        if u.path.startswith("/api/assets/hash/"):
+            name = u.path.rsplit("/", 1)[-1]
+            return self.send(200 if any(x["hash"] == name for x in ASSETS) else 404)
+        self.send(404)
 
     def do_GET(self):
         if not self.auth(): return
@@ -271,6 +283,10 @@ class Api(BaseHTTPRequestHandler):
             img = {"filename": "qwen_00001_.png", "subfolder": "", "type": "output"}
             return self.send(200, {"id": pid, "status": "completed", "create_time": 0, "update_time": 0, "workflow": {"big": "x" * 50000},
                 "outputs": {"save": {"images": [img], "animated": [False]}}})
+        if u.path == "/api/assets":
+            want = q.get("name_contains", [""])[0].lower()
+            hits = [x for x in ASSETS if want in x["name"].lower()]
+            return self.send(200, {"assets": hits, "total": len(hits), "has_more": False})
         if u.path == "/api/view":
             if not q.get("filename", [""])[0].endswith(".png"):
                 return self.send(404, {"code": "nf", "message": "not a png"})

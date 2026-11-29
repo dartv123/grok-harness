@@ -200,6 +200,8 @@ def build_parser():
     p.add_argument("--stall", type=float, default=1800,
                    help="fail if status unchanged this long (default 1800)")
     p.add_argument("--key-file", default=None)
+    p.add_argument("--force-upload", action="store_true",
+                   help="upload local files even when the same file is already on Cloud")
     p.add_argument("--base-url", default=os.environ.get("COMFY_CLOUD_URL", cc.DEFAULT_BASE_URL))
     g = p.add_mutually_exclusive_group()
     g.add_argument("--dry-run", action="store_true",
@@ -345,6 +347,7 @@ def main(argv=None):
             return 0
 
         args.out = cc.ensure_out_dir(args.out or cc.default_out(OUT_SUBDIR))
+        cc.FORCE_UPLOAD = args.force_upload
         cc.resume_args(args.out, args.key_file)
         if args.resume:
             pid = args.resume

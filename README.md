@@ -76,6 +76,16 @@ When a model needs its own sampling settings, add it to `MODEL_PRESETS` near the
 
 Keys are model filenames. Matching also accepts the name without the extension. The lookup lives in `skills/_shared/comfy_cloud.py` (`find_preset`), so a new tool can reuse it.
 
+## Upload reuse
+
+`upload_file()` in the shared library skips uploads of files already on the account, so repeated runs don't pile up identical copies in Cloud's input storage (every POST to `/api/upload/image` creates a new asset record, even for identical content). Order:
+
+1. **Local cache** `~/.cache/grok-harness/uploads.json` (or `$XDG_CACHE_HOME`): content SHA-256 → Cloud file name, per base URL. A hit is used only after `HEAD /api/assets/hash/<name>` confirms the file still exists.
+2. **Name and size:** `GET /api/assets?include_tags=input&name_contains=<file>`; an input with the same file name and byte size is reused. Covers a fresh sandbox with no cache.
+3. Otherwise upload, and cache the result.
+
+Cloud's own content hash isn't SHA-256 (probably BLAKE3, not in the stdlib), so the tools can't ask Cloud about a file by hash directly. `--force-upload` skips both checks. Any lookup failure falls through to a normal upload. The qwen-image-edit mock implements both endpoints and prints `UPLOAD:` per real upload.
+
 ## Adding a workflow
 
 1. **Script:** create `skills/<name>/scripts/<tool>.py`. Use only the Python 3.10 standard library, so the agent can run it straight after download. For Comfy Cloud, import `skills/_shared/comfy_cloud.py` (API client, key loading, polling, download, error blocks) and keep only the graph, flags and result block in the tool (uploads, presets, output folder and the `next:` line are shared too); the setup tarball ships the whole repo, so the import needs no install step. Follow the output contract in AGENTS.md: `key: value` lines, exit codes 0–4, a `next:` line for pending jobs, and no automatic resubmission.

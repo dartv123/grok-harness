@@ -10,6 +10,7 @@ output download, error summaries and the exit-code contract described in AGENTS.
 Tool-specific things (graph, flags, result block) stay in each tool.
 """
 import argparse
+import hashlib
 import json
 import mimetypes
 import os
@@ -489,12 +490,101 @@ def multipart(fields, file_field, filename, content, ctype):
     return b"".join(out), f"multipart/form-data; boundary={boundary}"
 
 
+FORCE_UPLOAD = False  # set from a tool's --force-upload flag
+UPLOAD_CACHE_MAX = 2000
+
+
+def _upload_cache_path():
+    base = os.environ.get("XDG_CACHE_HOME", "").strip() or os.path.expanduser("~/.cache")
+    return os.path.join(base, "grok-harness", "uploads.json")
+
+
+def _upload_cache_load():
+    try:
+        with open(_upload_cache_path()) as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _upload_cache_save(cache):
+    """Best effort: a cache that can't be written only means the next run uploads again."""
+    path = _upload_cache_path()
+    if len(cache) > UPLOAD_CACHE_MAX:
+        keep = sorted(cache.items(), key=lambda kv: kv[1].get("t", 0))[-UPLOAD_CACHE_MAX:]
+        cache = dict(keep)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w") as f:
+            json.dump(cache, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _asset_exists(api, name):
+    """True only when Cloud confirms the input file is still there (HEAD on its hash name)."""
+    if not name or "/" in name:
+        return False
+    try:
+        code, _, _ = api.request("HEAD", "/api/assets/hash/" + urllib.parse.quote(name, safe="."))
+    except Fail:
+        return False
+    return code == 200
+
+
+def _find_same_input(api, filename, size):
+    """An input already on Cloud with the same file name and byte size, or None.
+    Used when the local cache has no entry (for example a fresh sandbox)."""
+    try:
+        code, _, raw = api.request("GET", "/api/assets", params={
+            "include_tags": "input", "name_contains": filename, "limit": 100})
+    except Fail:
+        return None
+    if code != 200:
+        return None
+    try:
+        assets = json.loads(raw).get("assets") or []
+    except (ValueError, AttributeError):
+        return None
+    for a in assets:
+        if a.get("name") == filename and a.get("size") == size:
+            name = a.get("loader_path") or a.get("hash")
+            if name:
+                return name
+    return None
+
+
 def upload_file(api, path):
-    """Upload one local image or video to the account's input folder; return the name the
-    loader node needs (LoadImage / VHS_LoadVideo). Videos use the same endpoint as images."""
+    """Return the name the loader node needs (LoadImage / VHS_LoadVideo) for one local image or
+    video, uploading it to the account's input folder only when it isn't there already.
+
+    Reuse, in order: the local cache (content SHA-256 -> Cloud name, confirmed still present on
+    Cloud), then an input with the same file name and byte size. FORCE_UPLOAD skips both.
+    Prints one `upload: <file>: reused|uploaded` line. Videos use the same endpoint as images."""
     with open(path, "rb") as f:
         content = f.read()
     filename = re.sub(r"[^A-Za-z0-9._-]+", "_", os.path.basename(path))
+    digest = hashlib.sha256(content).hexdigest()
+    cache_key = f"{api.base}|{digest}"
+    cache = _upload_cache_load()
+
+    if not FORCE_UPLOAD:
+        hit = cache.get(cache_key)
+        if hit and _asset_exists(api, hit.get("name")):
+            hit["t"] = int(time.time())
+            _upload_cache_save(cache)
+            print(f"upload: {filename}: reused")
+            return hit["name"]
+        name = _find_same_input(api, filename, len(content))
+        if name:
+            cache[cache_key] = {"name": name, "t": int(time.time())}
+            _upload_cache_save(cache)
+            print(f"upload: {filename}: reused")
+            return name
+
     ctype = mimetypes.guess_type(filename)[0] or "application/octet-stream"
     body, header = multipart({"type": "input", "overwrite": "true"}, "image", filename,
                              content, ctype)
@@ -502,7 +592,12 @@ def upload_file(api, path):
     data = api.parse(code, raw, "POST", "/api/upload/image", ok=(200, 201))
     name = data.get("name") or filename
     sub = data.get("subfolder")
-    return f"{sub}/{name}" if sub else name
+    name = f"{sub}/{name}" if sub else name
+    if not sub:
+        cache[cache_key] = {"name": name, "t": int(time.time())}
+        _upload_cache_save(cache)
+    print(f"upload: {filename}: uploaded")
+    return name
 
 
 # ---------------------------------------------------------------- model presets
