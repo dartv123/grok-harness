@@ -1,0 +1,18 @@
+{
+  "name": "h3_image_edit",
+  "description": "Edit an image with MiniMax-H3-Image on ComfyUI. picture_1 is the canvas being edited; refs become <Picture 2..N> in order. In mode 'agent' the prompt must be a full H3 target caption (see prompt_guide.md); in mode 'pe' it may be a short instruction that the in-graph prompt enhancer expands.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "picture_1": {"type": "string", "description": "Path or asset id of the image to edit"},
+      "refs": {"type": "array", "items": {"type": "string"}, "maxItems": 15, "description": "Reference images, order defines <Picture 2>, <Picture 3>, ..."},
+      "prompt": {"type": "string", "description": "Agent-mode: one-paragraph English caption with <Picture N>/<Subject N> tokens. PE-mode: short instruction."},
+      "mode": {"type": "string", "enum": ["agent", "pe", "raw"], "default": "agent"},
+      "aspect": {"type": "string", "description": "PE mode only: W:H or 'adaptive'"},
+      "size": {"type": "string", "description": "Optional WxH override, multiples of 32, ~4-20 MP"},
+      "megapixels": {"type": "number", "enum": [4, 8, 16], "default": 4},
+      "seed": {"type": "integer"}
+    },
+    "required": ["picture_1", "prompt"]
+  }
+}
