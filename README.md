@@ -24,6 +24,7 @@ dev/<name>/                    maintainer material; agents are told to ignore it
 | `grok-imagine` | xAI Grok Imagine images through Comfy partner nodes. Default `grok-imagine-image-2.0` at quality `low` (xAI retired `-quality` and `-pro` on 2026-11-02; both now run as 2.0-low). Text-only 2.0 uses `GrokImageNode` (no images; `auto` = 1:1); with up to 3 `--ref` images it uses `GrokImageEditNodeV2`. The older models still get blank `EmptyImage` placeholders (at least 1 image, at least 2 for a custom `--aspect`). Paid per image; the Comfy key is also sent as `extra_data.api_key_comfy_org` |
 | `qwen-image-edit` | Qwen-Image-Edit with up to 3 `--ref` images, or text-to-image. Default `--model aio` (Phr00t Rapid AIO v23 checkpoint, 8 steps, CFG 1); `2511`/`2509` are the official fp8 models with an abliterated Qwen2.5-VL encoder and their Lightning 8-step LoRAs. Image 1 is scaled once (`FluxKontextImageScale`) and feeds both the encoders and the `VAEEncode` latent, so edits inherit its size (`--latent empty` forces `--aspect`/`--megapixels`). Skin-fix LoRA at 0.7, AuraFlow shift 3, CFGNorm |
 | `minimax-h3-image-edit` | MiniMax-H3-Image edits with up to 10 `--ref` images (`<Picture N>` in the caption), or text-to-image. Fixed 6 steps and CFG 1, no negative (distilled); `--sampler`/`--scheduler` default to euler/simple. 4 MP by default (`--megapixels` 1–16); output follows image 1's shape unless `--aspect W:H` or `--size WxH`. Image 1 goes through `ResizeImageMaskNode` (total pixels, then multiple of 32) and `GetImageSize` feeds width/height; later refs go in unscaled. Refuses a `<Picture N>` beyond the refs passed |
+| `seedvr-upscale` | SeedVR2 single-image upscale. Shortest edge = the image's own shortest edge x `--factor` (2), worked out on Cloud with the source workflow's `GetImageSize` / `ImpactCompare` / `LayerUtility: If ` / `SimpleMath+` chain so Cloud-side file names work too; or `--resolution N`. Default DiT `seedvr2_ema_3b-Q4_K_M.gguf` (`--model` short names for 3B/7B/7B-sharp builds), tiled VAE 1024/128, `lab` color correction. Images only |
 
 ### Compatible models (`--ckpt`)
 
@@ -159,3 +160,13 @@ COMFY_API_KEY=sk-test-1234 COMFY_CLOUD_URL=http://127.0.0.1:18200 \
 ```
 
 The mock flags (`BADGRAPH:`) steps other than 6 or CFG other than 1, a sampler or scheduler not in its list, a negative that isn't `ConditioningZeroOut`, a missing VAE on the conditioning, image slots that aren't contiguous from `images.image_0`, and an image 1 that isn't scaled by total pixels and snapped to 32. Slots stop at 10 (`image_0`–`image_9`) because Cloud's export numbers them from 0 and two-digit names would sort out of order. `dev/minimax-h3-image-edit/` holds the source workflow, Cloud's specs for the nodes used, and the original skill (with its standalone script and the enhancer-based graph it was written for).
+
+## Testing seedvr-upscale locally
+
+```bash
+python3 dev/seedvr-upscale/mock_cloud.py 18220 18221 ok &   # modes: ok | fail | slow | badnode | badupload
+COMFY_API_KEY=sk-test-1234 COMFY_CLOUD_URL=http://127.0.0.1:18220 \
+  python3 skills/seedvr-upscale/scripts/seedvr_upscale.py --image photo.png --out /tmp/seedvr-test
+```
+
+The mock flags (`BADGRAPH:`) a DiT model not in its list, a broken shortest-edge chain (it must read `GetImageSize` of the same `LoadImage` the upscaler gets), an odd `--resolution`, and a batch size other than 1. `dev/seedvr-upscale/` holds the source workflow and Cloud's specs for the nodes used.

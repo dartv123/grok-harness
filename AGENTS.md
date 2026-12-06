@@ -29,6 +29,7 @@ Then open the `SKILL.md` for the task at hand.
 | [`grok-imagine`](skills/grok-imagine/SKILL.md) | Images from a plain-English prompt, or edits of up to 3 reference images (xAI Grok Imagine on Comfy Cloud; paid per image) |
 | [`qwen-image-edit`](skills/qwen-image-edit/SKILL.md) | Instruction-based edits of 1 to 3 reference images (replace, restyle, restore, recompose, combine people), or text-to-image (Qwen-Image-Edit 2509/2511 or Rapid AIO on Comfy Cloud). Prefer it for small, local edits where everything else must stay pixel-identical |
 | [`minimax-h3-image-edit`](skills/minimax-h3-image-edit/SKILL.md) | Caption-driven edits of 1 to 10 reference images (replace, remove, recolor, recompose, combine, outpaint) or text-to-image, at 4 MP by default and up to 16 MP (MiniMax-H3-Image on Comfy Cloud). Prefer it for combining people or images, keeping a face's identity, reframing, and high resolution |
+| [`seedvr-upscale`](skills/seedvr-upscale/SKILL.md) | Upscaling one image (2x by default, up to 8x, or to a set size) with restored detail; also for enhancing other tools' results (SeedVR2 on Comfy Cloud) |
 
 ## Rules
 

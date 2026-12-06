@@ -1,0 +1,180 @@
+{
+  "736": {
+    "inputs": {
+      "if_condition": [
+        "737",
+        0
+      ],
+      "when_TRUE": [
+        "740",
+        0
+      ],
+      "when_FALSE": [
+        "740",
+        1
+      ]
+    },
+    "class_type": "LayerUtility: If ",
+    "_meta": {
+      "title": "IfElse"
+    }
+  },
+  "737": {
+    "inputs": {
+      "cmp": "a <= b",
+      "a": [
+        "740",
+        0
+      ],
+      "b": [
+        "740",
+        1
+      ]
+    },
+    "class_type": "ImpactCompare",
+    "_meta": {
+      "title": "ImpactCompare"
+    }
+  },
+  "738": {
+    "inputs": {
+      "value": "a*b",
+      "a": [
+        "736",
+        0
+      ],
+      "b": [
+        "739",
+        0
+      ]
+    },
+    "class_type": "SimpleMath+",
+    "_meta": {
+      "title": "Upscale to Shortest Edge (pixels)",
+      "cnr_id": "comfyui_essentials",
+      "ver": "1.1.0"
+    }
+  },
+  "739": {
+    "inputs": {
+      "value": 2
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Upscale Factor",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.66"
+    }
+  },
+  "740": {
+    "inputs": {
+      "image": [
+        "745",
+        0
+      ]
+    },
+    "class_type": "GetImageSize",
+    "_meta": {
+      "title": "Get Image Size",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.66"
+    }
+  },
+  "742": {
+    "inputs": {
+      "model": "seedvr2_ema_3b-Q4_K_M.gguf",
+      "device": "cuda:0",
+      "blocks_to_swap": 0,
+      "swap_io_components": false,
+      "offload_device": "cpu",
+      "cache_model": false,
+      "attention_mode": "sdpa"
+    },
+    "class_type": "SeedVR2LoadDiTModel",
+    "_meta": {
+      "title": "SeedVR2 (Down)Load DiT Model",
+      "cnr_id": "seedvr2_videoupscaler",
+      "ver": "2a873e2f286224bb00c60fe3fb61b88b65258a6d"
+    }
+  },
+  "743": {
+    "inputs": {
+      "model": "ema_vae_fp16.safetensors",
+      "device": "cuda:0",
+      "encode_tiled": true,
+      "encode_tile_size": 1024,
+      "encode_tile_overlap": 128,
+      "decode_tiled": true,
+      "decode_tile_size": 1024,
+      "decode_tile_overlap": 128,
+      "tile_debug": "false",
+      "offload_device": "none",
+      "cache_model": false
+    },
+    "class_type": "SeedVR2LoadVAEModel",
+    "_meta": {
+      "title": "SeedVR2 (Down)Load VAE Model",
+      "cnr_id": "seedvr2_videoupscaler",
+      "ver": "2a873e2f286224bb00c60fe3fb61b88b65258a6d"
+    }
+  },
+  "744": {
+    "inputs": {
+      "seed": 3678801109,
+      "resolution": [
+        "738",
+        0
+      ],
+      "max_resolution": 0,
+      "batch_size": 1,
+      "uniform_batch_size": false,
+      "color_correction": "lab",
+      "temporal_overlap": 0,
+      "prepend_frames": 0,
+      "input_noise_scale": 0,
+      "latent_noise_scale": 0,
+      "offload_device": "cpu",
+      "enable_debug": false,
+      "image": [
+        "745",
+        0
+      ],
+      "dit": [
+        "742",
+        0
+      ],
+      "vae": [
+        "743",
+        0
+      ]
+    },
+    "class_type": "SeedVR2VideoUpscaler",
+    "_meta": {
+      "title": "SeedVR2 Video Upscaler (v2.5.24)",
+      "cnr_id": "seedvr2_videoupscaler",
+      "ver": "2a873e2f286224bb00c60fe3fb61b88b65258a6d"
+    }
+  },
+  "745": {
+    "inputs": {
+      "image": "444260b357059914104106673c1e1af4e58f4f57336c45836dd045afe70f6b31.jpeg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image"
+    }
+  },
+  "747": {
+    "inputs": {
+      "filename_prefix": "seedvr_upscaled_",
+      "images": [
+        "744",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
+  }
+}
