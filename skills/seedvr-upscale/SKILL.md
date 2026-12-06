@@ -28,7 +28,7 @@ python3 /home/workdir/grok-harness/skills/seedvr-upscale/scripts/seedvr_upscale.
 | `--factor F` | 2 | Scale factor, 1 to 8 |
 | `--resolution PX` | none | Exact shortest edge in pixels (even), instead of `--factor` |
 | `--max-resolution PX` | 0 (none) | Cap on the longest edge; the result is scaled down to fit |
-| `--model M` | `3b-q4` | See Models |
+| `--model M` | `3b` | `3b`, `7b` or `7b-sharp`; see Models |
 | `--color-correction C` | `lab` | Matches the result's colors to the input: `lab`, `wavelet`, `wavelet_adaptive`, `hsv`, `adain`, `none` |
 | `--input-noise X` | 0 | 0 to 1. A little (0.1–0.3) can help with heavily compressed or noisy sources. Only when the user asks |
 | `--latent-noise X` | 0 | 0 to 1. Adds variation during the upscale. Only when the user asks |
@@ -41,12 +41,11 @@ python3 /home/workdir/grok-harness/skills/seedvr-upscale/scripts/seedvr_upscale.
 
 | `--model` | What it is |
 |---|---|
-| `3b-q4` | **Default.** 3B model, Q4 GGUF: fastest and cheapest |
-| `3b-q8`, `3b-fp8`, `3b-fp16` | 3B at higher precision |
-| `7b-q4`, `7b-fp8`, `7b-fp16` | 7B: more detail, slower |
-| `7b-sharp-q4`, `7b-sharp-fp8`, `7b-sharp-fp16` | 7B tuned for crisper detail |
+| `3b` | **Default.** SeedVR2 3B: fastest and cheapest, natural detail |
+| `7b` | SeedVR2 7B: more detail, slower |
+| `7b-sharp` | SeedVR2 7B tuned for crisper detail, slower |
 
-Use the default unless the user asks for more detail or a specific model. A full filename also works; `--list-models model` lists what's on Cloud.
+All three are the Q4_K_M GGUF builds. Use the default unless the user asks for more detail or a specific model. A full filename also works; `--list-models model` lists what's on Cloud.
 
 ## Model and inference notes
 

@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comfy_cloud as cc  # noqa: E402
 from comfy_cloud import Fail, emit  # noqa: E402
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 OUT_SUBDIR = "seedvr-upscale"  # default --out: see comfy_cloud.default_out()
 
 # ---------------------------------------------------------------- baked config
@@ -37,20 +37,13 @@ COLOR_CHOICES = ("lab", "wavelet", "wavelet_adaptive", "hsv", "adain", "none")
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
-# Short names for the DiT files on Cloud. --model also takes a full filename.
+# --model choices (all Q4_K_M GGUF, like the source workflow). A full filename also works.
 MODELS = {
-    "3b-q4": "seedvr2_ema_3b-Q4_K_M.gguf",
-    "3b-q8": "seedvr2_ema_3b-Q8_0.gguf",
-    "3b-fp8": "seedvr2_ema_3b_fp8_e4m3fn.safetensors",
-    "3b-fp16": "seedvr2_ema_3b_fp16.safetensors",
-    "7b-q4": "seedvr2_ema_7b-Q4_K_M.gguf",
-    "7b-fp8": "seedvr2_ema_7b_fp8_e4m3fn_mixed_block35_fp16.safetensors",
-    "7b-fp16": "seedvr2_ema_7b_fp16.safetensors",
-    "7b-sharp-q4": "seedvr2_ema_7b_sharp-Q4_K_M.gguf",
-    "7b-sharp-fp8": "seedvr2_ema_7b_sharp_fp8_e4m3fn_mixed_block35_fp16.safetensors",
-    "7b-sharp-fp16": "seedvr2_ema_7b_sharp_fp16.safetensors",
+    "3b": "seedvr2_ema_3b-Q4_K_M.gguf",
+    "7b": "seedvr2_ema_7b-Q4_K_M.gguf",
+    "7b-sharp": "seedvr2_ema_7b_sharp-Q4_K_M.gguf",
 }
-DEFAULT_MODEL = "3b-q4"
+DEFAULT_MODEL = "3b"
 
 # kind -> [(node class, input field)], first one present in /api/object_info wins
 LIST_KINDS = {"model": [("SeedVR2LoadDiTModel", "model")]}

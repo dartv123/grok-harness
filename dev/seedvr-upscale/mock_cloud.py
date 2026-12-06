@@ -12,7 +12,7 @@ from urllib.parse import urlsplit, parse_qs
 API_PORT, STORE_PORT = int(sys.argv[1]), int(sys.argv[2])
 MODE = sys.argv[3]
 JOBS, UPLOADS, ASSETS = {}, {}, []
-DIT_MODELS = ("seedvr2_ema_3b-Q4_K_M.gguf", "seedvr2_ema_3b-Q8_0.gguf", "seedvr2_ema_7b_sharp_fp8_e4m3fn_mixed_block35_fp16.safetensors")
+DIT_MODELS = ("seedvr2_ema_3b-Q4_K_M.gguf", "seedvr2_ema_7b-Q4_K_M.gguf", "seedvr2_ema_7b_sharp-Q4_K_M.gguf", "seedvr2_ema_7b_fp16.safetensors")
 COLORS = ("lab", "wavelet", "wavelet_adaptive", "hsv", "adain", "none")
 PNG = b"\x89PNG\r\n\x1a\n" + b"p" * 4096
 
