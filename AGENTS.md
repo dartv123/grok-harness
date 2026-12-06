@@ -72,7 +72,7 @@ Each tool prints a few `key: value` lines, including `status:`, and exits with o
 | 0 | `completed` | Show the files in `path:` / `paths:`. |
 | 4 | `pending` | The job is still running. Run the exact command on the `next:` line, as many times as needed. It never starts a new job. You may append `--wait N` (seconds, for example `--wait 300`) so each call waits longer; keep it under your own tool-call time limit. The pending block also shows `seed:` and `meta:`. |
 | 1 | `error` / `failed` / `cancelled` | The job or request was rejected. Tell the user the `error:` line. Don't retry unless asked. |
-| 2 | `error` / `stalled` | Network or service problem. Tell the user. You may run `--resume <prompt_id>` once. |
+| 2 | `error` / `stalled` | Network or service problem (for example a download that kept stalling). The job itself may be fine. Tell the user. You may run the command on the `next:` line once; it keeps the same output folder and never starts a new job. |
 | 3 | `error` | Key, credits, auth or a bad flag. Tell the user the `error:` line. Don't retry. |
 
 Only use a `prompt_id` that a tool printed. `--resume <prompt_id>` keeps waiting for and downloads a job. `--cancel <prompt_id>` removes a job from the queue. Use `--cancel` only when the user asks.

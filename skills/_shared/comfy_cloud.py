@@ -62,6 +62,9 @@ def report(e, pid=None):
     """Print a Fail as the standard result block and return its exit code."""
     if pid and "prompt_id" not in e.extra:
         e.extra["prompt_id"] = pid
+    if e.code == 2 and e.extra.get("prompt_id") and "next" not in e.extra:
+        # network/stall after submit: the job may be fine; say exactly how to pick it up
+        e.extra["next"] = f"{resume_cmd()} --resume {e.extra['prompt_id']}"
     _record_update(status=e.status, error=None if e.status == "pending" else e.error)
     meta = RECORD["path"]
     if e.status == "pending":
