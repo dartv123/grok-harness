@@ -376,7 +376,28 @@ def collect_files(outputs):
     return found
 
 
+DOWNLOAD_TRIES = 3      # a finished job's file is fetched again on a stall; this costs no credits
+DOWNLOAD_STALL_S = 60   # give up on an attempt when no data arrives for this long
+
+
 def download(api, f, dest):
+    """Fetch one output file to dest. /api/view redirects to a short-lived signed storage URL,
+    so each attempt asks for a fresh one. Storage downloads sometimes stall part-way; an attempt
+    that gets no data for DOWNLOAD_STALL_S is dropped and retried, up to DOWNLOAD_TRIES times."""
+    last = None
+    for attempt in range(1, DOWNLOAD_TRIES + 1):
+        try:
+            _download_once(api, f, dest)
+            return
+        except Fail as e:
+            last = e
+            if e.code != 2 or attempt == DOWNLOAD_TRIES:
+                break
+            time.sleep(2 * attempt)
+    raise Fail(last.status, f"{last.error} (after {attempt} tries)", last.code)
+
+
+def _download_once(api, f, dest):
     params = {"filename": f["filename"], "type": f.get("type", "output")}
     if f.get("subfolder"):
         params["subfolder"] = f["subfolder"]
@@ -389,7 +410,7 @@ def download(api, f, dest):
         host = urllib.parse.urlsplit(loc).hostname
         req = urllib.request.Request(loc, headers={"User-Agent": api.agent})
         try:
-            with _plain_opener.open(req, timeout=300) as r, open(tmp, "wb") as out:
+            with _plain_opener.open(req, timeout=DOWNLOAD_STALL_S) as r, open(tmp, "wb") as out:
                 while True:
                     chunk = r.read(1 << 20)
                     if not chunk:

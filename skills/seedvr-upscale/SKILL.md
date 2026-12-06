@@ -41,11 +41,11 @@ python3 /home/workdir/grok-harness/skills/seedvr-upscale/scripts/seedvr_upscale.
 
 | `--model` | What it is |
 |---|---|
-| `3b` | **Default.** SeedVR2 3B: fastest and cheapest, natural detail |
-| `7b` | SeedVR2 7B: more detail, slower |
-| `7b-sharp` | SeedVR2 7B tuned for crisper detail, slower |
+| `3b` | **Default.** SeedVR2 3B: the strongest skin and hair texture; can look a little etched (pores, fine lines) on soft sources |
+| `7b` | SeedVR2 7B: the smoothest and most natural, with less added texture |
+| `7b-sharp` | SeedVR2 7B tuned for crisp edges, lashes and hair with fine, natural skin texture |
 
-All three are the Q4_K_M GGUF builds. Use the default unless the user asks for more detail or a specific model. A full filename also works; `--list-models model` lists what's on Cloud.
+All three are the Q4_K_M GGUF builds, and each 2x run of a 1 MP image took Cloud about 10 seconds; model size barely changes the time. In a side-by-side test on a portrait, all three kept the face, expression and colors. Use the default unless the user asks for more detail or a specific model. A full filename also works; `--list-models model` lists what's on Cloud.
 
 ## Model and inference notes
 
