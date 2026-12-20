@@ -62,8 +62,14 @@ def check_graph(g):
 
     # loaders
     m = link(g, ks, "model")
+    seen = 0
+    while m and g.get(m[0], {}).get("class_type") == "LoraLoaderModelOnly" and seen < 20:
+        lin = g[m[0]].get("inputs", {})
+        if not isinstance(lin.get("strength_model"), (int, float)) or not lin.get("lora_name"):
+            bad.append(f"LoRA node {m[0]} lacks lora_name/strength_model")
+        m, seen = link(g, m[0], "model"), seen + 1
     if not m or g.get(m[0], {}).get("class_type") != "UNETLoader":
-        bad.append("KSampler model is not a UNETLoader")
+        bad.append("KSampler model is not a UNETLoader (directly or through LoraLoaderModelOnly)")
     cl = link(g, cond, "clip")
     cln = g.get(cl[0], {}) if cl else {}
     if cln.get("class_type") != "CLIPLoader" or cln.get("inputs", {}).get("type") != "minimax":
@@ -226,6 +232,8 @@ class Api(BaseHTTPRequestHandler):
             return self.send(200, {
                 "UNETLoader": {"input": {"required": {"unet_name": ["COMBO", {"options":
                     ["minimax_h3_image_pruned_int8_convrot.safetensors"]}]}}},
+                "LoraLoaderModelOnly": {"input": {"required": {"lora_name": ["COMBO", {"options":
+                    ["POV_BJ.safetensors"]}]}}},
                 "KSampler": {"input": {"required": {
                     "sampler_name": ["COMBO", {"options": list(SAMPLERS)}],
                     "scheduler": ["COMBO", {"options": list(SCHEDULERS)}]}}}})
