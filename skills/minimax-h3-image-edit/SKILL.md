@@ -38,11 +38,12 @@ python3 /home/workdir/grok-harness/skills/minimax-h3-image-edit/scripts/minimax_
 | `--seed N` | random | Reported; reuse it to reproduce or iterate on a caption |
 | `--sampler`, `--scheduler` | `euler` / `simple` | KSampler names (`--list-models sampler` / `scheduler` shows Cloud's). Only when the user asks |
 | `--ckpt NAME` | H3-Image int8 | Override the diffusion model file (exact filename; `--list-models model`) |
+| `--lora "file.safetensors:0.8"` | none | Model-only LoRA between the model and the sampler. Repeat to stack; they apply in the order given. Strength defaults to 1.0 (range -4..4); the `.safetensors` extension can be left off. `--list-models lora` shows what's on the account. Only when the user asks for one |
 | `--out DIR` | see AGENTS.md | Output folder (default: the `minimax-h3-image-edit` subfolder; see "Output folder" in AGENTS.md) |
 | `--key-file PATH` | env var, then `~/.comfy_api_key` | File holding the Comfy Cloud API key. Only needed when the key is somewhere else (see AGENTS.md rule 3) |
 | `--force-upload` | off | Upload local files even when the same file is already on Cloud. Only when the user asks |
 
-Steps (6) and CFG (1) are fixed and there's no negative prompt or LoRA: the model is distilled for exactly that, and other values break it. The sampler and scheduler can change; `euler`/`simple` is what the official template uses.
+Steps (6) and CFG (1) are fixed and there's no negative prompt: the model is distilled for exactly that, and other values break it. LoRAs trained for H3-Image work on top of that (see "LoRAs" below). The sampler and scheduler can change; `euler`/`simple` is what the official template uses.
 
 ## Size and cost
 
@@ -61,6 +62,15 @@ Bigger is slower and costs more Cloud time. Iterate at 4 MP with a fixed `--seed
 - **Long captions, not commands:** it was trained on long, reference-aware descriptions of the finished image. Imperatives ("make it…", "change…") and terse prompts underperform. The prompting guide shows the three-part format.
 - **No negative prompt:** the graph zeroes it. Fix artifacts in the caption, never with negatives.
 - **Native resolution** is high: about 4 MP is its tuned size and it holds up to 16 MP.
+
+## LoRAs
+
+LoRAs must be trained for **MiniMax H3 Image**; the H3 video (ref2v/fl2v) LoRAs are a different base. Pass them only when the user asks. The result line `loras:` and the run record list what was applied.
+
+- **Strength moves proportions, not just style.** A pose LoRA trained on one body type pulls the subject toward it: at 1.0 it can noticeably enlarge or reshape a body part that `<Picture 1>` shows smaller, even when the caption says to keep its exact size. Lower the strength (0.2–0.6) when `<Picture 1>`'s proportions must win; the pose usually survives at low strength.
+- **Triggers and order:** a LoRA's trigger words go at the very start of the caption. Pose/position LoRAs follow the caption best when the positioning sentence comes first, before the subject definitions.
+- **Reframing:** with a person added to a wide plate, H3 recomposes around the face and crops the plate. Shrinking the plate's content ("zooming out") does not reliably keep a prop small once a LoRA is on; strength is the reliable control.
+- Tested (2026-12, POV edits on a photo plate, 2 MP, euler/simple): a POV oral-pose LoRA held the pose and sealed contact at 1.0, 0.6 and 0.2, with the prop's size following the plate only at 0.2–0.6; a deepthroat LoRA gave strong, wet results at 1.0, and at 0.6 kept a small prop small.
 
 ## Example result
 

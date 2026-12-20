@@ -6,7 +6,7 @@ downloads the PNG. Python 3.10+ stdlib only (plus skills/_shared/comfy_cloud.py 
 repo). Prints a short `key: value` block.
 
 The model is CFG-distilled: 6 steps, CFG 1 and no negative prompt are fixed. The sampler and
-scheduler default to euler/simple and can be changed.
+scheduler default to euler/simple and can be changed. --lora stacks model-only LoRAs.
 
 Exit codes: 0 completed | 1 job failed/cancelled or workflow rejected (HTTP 400)
             2 network/server/stall error | 3 usage, key, credits or auth error
@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import comfy_cloud as cc  # noqa: E402
 from comfy_cloud import Fail, emit  # noqa: E402
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 OUT_SUBDIR = "minimax-h3-image-edit"  # default --out: see comfy_cloud.default_out()
 
 # ---------------------------------------------------------------- baked config
@@ -48,6 +48,7 @@ IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 # kind -> [(node class, input field)], first one present in /api/object_info wins
 LIST_KINDS = {
     "model": [("UNETLoader", "unet_name")],
+    "lora": [("LoraLoaderModelOnly", "lora_name"), ("LoraLoader", "lora_name")],
     "sampler": [("KSampler", "sampler_name")],
     "scheduler": [("KSampler", "scheduler")],
 }
@@ -87,10 +88,17 @@ def build_graph(a):
                  "inputs": {"clip": ["clip", 0], "vae": ["vae", 0], "prompt": a.prompt_text,
                             "width": width, "height": height, **images}}
     g["neg"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["cond", 0]}}
+    # --lora stacks model-only LoRAs between the UNET and the sampler, in the order given.
+    model = ["unet", 0]
+    for i, (name, strength) in enumerate(a.loras):
+        g[f"lora_{i}"] = {"class_type": "LoraLoaderModelOnly",
+                          "inputs": {"lora_name": name, "strength_model": strength,
+                                     "model": model}}
+        model = [f"lora_{i}", 0]
     g["sampler"] = {"class_type": "KSampler",
                     "inputs": {"seed": a.seed, "steps": STEPS, "cfg": CFG,
                                "sampler_name": a.sampler, "scheduler": a.scheduler, "denoise": 1,
-                               "model": ["unet", 0], "positive": ["cond", 0],
+                               "model": model, "positive": ["cond", 0],
                                "negative": ["neg", 0], "latent_image": ["cond", 1]}}
     g["decode"] = {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0],
                                                          "vae": ["vae", 0]}}
@@ -156,6 +164,10 @@ def build_parser():
     p.add_argument("--seed", type=int, default=None, help="default: random")
     p.add_argument("--ckpt", metavar="NAME", default=None,
                    help=f"override the diffusion model file (default {UNET})")
+    p.add_argument("--lora", dest="loras", type=cc.parse_lora, action="append", default=[],
+                   metavar="NAME[:STRENGTH]",
+                   help="model-only LoRA; repeat to stack, applied in the order given "
+                        "(strength defaults to 1.0; --list-models lora)")
     p.add_argument("--out", default=None,
                    help=f"output folder (default: $HARNESS_OUT/{OUT_SUBDIR}, else "
                         f"/workspace/artifacts/{OUT_SUBDIR} if /workspace exists, else "
@@ -261,6 +273,11 @@ def validate(args, parser):
     args.model_name = args.ckpt or UNET
     if args.ckpt and not os.path.splitext(args.ckpt)[1]:
         args.model_name = args.ckpt + ".safetensors"
+    args.loras = [(n if os.path.splitext(n)[1] else n + ".safetensors", st)
+                  for n, st in args.loras]
+    for _, st in args.loras:
+        if not -4.0 <= st <= 4.0:
+            parser.error("--lora strength must be -4..4")
     args.prefix = f"h3img_{time.strftime('%y%m%d-%H%M%S')}"
     args.local_prefix = f"{args.prefix}_s{args.seed}"
 
@@ -322,6 +339,8 @@ def main(argv=None):
                  sampling=f"{STEPS} steps, CFG {CFG:g}, {args.sampler}/{args.scheduler}",
                  seed=args.seed,
                  model=args.model_name)
+            if args.loras:
+                emit(loras=", ".join(f"{n}:{st:g}" for n, st in args.loras))
         emit(prompt_id=pid)
         return 0
     except Fail as e:
