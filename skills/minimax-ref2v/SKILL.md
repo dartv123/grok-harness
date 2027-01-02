@@ -38,7 +38,7 @@ python3 /home/workdir/grok-harness/skills/minimax-ref2v/scripts/minimax_ref2v.py
 | `--video-skip N` | 0 | Skip the first N frames of each `--video` (at 24 fps, 48 frames = 2 s) |
 | `--video-frames N` | output length | Load at most N frames of each `--video`; `0` loads the whole file |
 | `--video-width W` / `--video-height H` | 0 (keep) | Resize the `--video` frames, e.g. to stop a close-up face in the clip beating the pictures |
-| `--duration S` | 10 | 5 to 15 seconds. 5 / 10 / 15 s are 124 / 243 / 362 frames |
+| `--duration S` | 10 | 3 to 15 seconds. 3 / 5 / 10 / 15 s are 73 / 124 / 243 / 362 frames. The trained band is about 5 to 15 s |
 | `--aspect A` | `4:3 (Standard)` | e.g. `16:9`, `9:16`, `1:1`, `3:4`. `--list-models aspect` shows the exact options |
 | `--megapixels M` | 0.2 | Frame size. Larger is slower and costs more |
 | `--seed N` | random | Always reported; reuse it to reproduce or tweak a clip |
@@ -66,7 +66,7 @@ Lightning is a fast pass and can be sloppy on identity and cadence. If the perso
 ## Model and inference notes
 
 - **Pipeline:** MiniMax H3 Ref2VA generates video and stereo audio in one pass. The text encoder is Qwen3-VL 32B; a video VAE and an audio VAE encode the references. Sampling uses no CFG (a basic guider), so there's no CFG lever.
-- **Frames:** output is locked at 24 fps, and the length snaps to a 17-frame grid (5 / 10 / 15 s = 124 / 243 / 362 frames). The trained range is about 5 to 15 s.
+- **Frames:** output is locked at 24 fps, and the length snaps to a 17-frame grid (3 / 5 / 10 / 15 s = 73 / 124 / 243 / 362 frames). The trained range is about 5 to 15 s; 3 s is allowed for a short plate.
 - **References:** MiniMax's official cap is 9 images, but the Comfy node takes 5; a video's soundtrack is the only audio reference. `--ref-size max` encodes stills at up to 2048 px on the short edge: the identity path, and slower.
 - **Cost and time:** a reference video adds tokens to every sampler step, so expect about 2 to 3 times the wall time of a pictures-only run.
 - **Lightning** (the default 4-step LoRA) is a fast draft pass. It's looser on identity and cadence; `--no-lightning` is the lock pass.
